@@ -55,6 +55,7 @@ let ALL_DATA     = (typeof HR_DATA !== 'undefined') ? HR_DATA : [];
 let filters      = { dept: '', perf: '', gender: '', status: '' };
 let showDots     = false;   // "Individual Employees" view toggles this on
 let selectedDept = null;
+let sortMode     = 'default';   // 'default' | 'desc' | 'asc' — controls box order by median salary
 
 function filtered() {
   return ALL_DATA.filter(d => {
@@ -121,11 +122,21 @@ function updateCount() {
 }
 
 // ── View toggle: Box Plot vs Individual Employees ────────────
-document.querySelectorAll('.metric-toggle-btn').forEach(btn => {
+document.querySelectorAll('#view-toggle-group .metric-toggle-btn').forEach(btn => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.metric-toggle-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('#view-toggle-group .metric-toggle-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     showDots = btn.dataset.view === 'individual';
+    drawChart1();
+  });
+});
+
+// ── Sort toggle: Department order vs. median salary high→low / low→high ──
+document.querySelectorAll('#sort-toggle-group .metric-toggle-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#sort-toggle-group .metric-toggle-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    sortMode = btn.dataset.sort;
     drawChart1();
   });
 });
@@ -195,12 +206,31 @@ document.getElementById('excel-upload').addEventListener('change', function () {
   else reader.readAsBinaryString(file);
 });
 
+// ── Sort departments by median salary ───────────────────────────
+// Reorders the department list before the x-scale is built, so
+// 'desc'/'asc' instantly changes left-to-right box placement.
+function sortDeptsByMedian(depts, data) {
+  if (sortMode === 'default') return depts;
+
+  const withMedian = depts.map(dept => {
+    const salaries = data.filter(d => d.dept === dept).map(d => d.salary);
+    return { dept, median: d3.median(salaries) };
+  });
+
+  withMedian.sort((a, b) =>
+    sortMode === 'desc' ? b.median - a.median : a.median - b.median
+  );
+
+  return withMedian.map(d => d.dept);
+}
+
 // ── Chart ─────────────────────────────────────────────────────
 function drawChart1() {
   const wrap  = document.querySelector('.chart-card');
   const svgEl = document.getElementById('svg1');
   const data  = filtered();
-  const depts = DEPT_ORDER.filter(d => data.some(r => r.dept === d));
+  let depts = DEPT_ORDER.filter(d => data.some(r => r.dept === d));
+  depts = sortDeptsByMedian(depts, data);
 
   const W  = Math.max(wrap.clientWidth - 56, 480);
   const H  = 460;

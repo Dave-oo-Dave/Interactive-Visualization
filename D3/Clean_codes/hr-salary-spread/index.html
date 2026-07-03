@@ -77,10 +77,17 @@
             <span class="showing-count" id="showing-count">Showing <strong>311</strong> of 311 employees</span>
         </div>
 
-        <div class="metric-toggle-group">
+        <div class="metric-toggle-group" id="view-toggle-group">
             <span class="toggle-label">View:</span>
             <button class="metric-toggle-btn active" data-view="aggregate">Box Plot</button>
             <button class="metric-toggle-btn" data-view="individual">Individual Employees</button>
+        </div>
+
+        <div class="metric-toggle-group" id="sort-toggle-group">
+            <span class="toggle-label">Sort:</span>
+            <button class="metric-toggle-btn active" data-sort="default">Department</button>
+            <button class="metric-toggle-btn" data-sort="desc">Highest → Lowest</button>
+            <button class="metric-toggle-btn" data-sort="asc">Lowest → Highest</button>
         </div>
     </section>
 
