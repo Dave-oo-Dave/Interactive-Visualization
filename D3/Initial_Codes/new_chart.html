@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>HR Analytics — Salary Distribution</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+  :root {
+    --bg:      #0f1117;
+    --surface: #181c27;
+    --card:    #1e2233;
+    --border:  rgba(255,255,255,0.07);
+    --text:    #e8eaf0;
+    --muted:   #7b82a0;
+    --accent:  #5b8dee;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', system-ui, sans-serif;
+    min-height: 100vh;
+  }
+
+  /* ── Header ─────────────────────────── */
+  header { padding: 28px 36px 20px; border-bottom: 1px solid var(--border); }
+  header h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.4px; }
+  header .sub { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  header .rec { font-size: 11px; color: var(--muted); margin-top: 6px; }
+
+  /* ── Filter bar ─────────────────────── */
+  .filter-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 36px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .filter-label { font-size: 11px; color: var(--muted); margin-right: 2px; white-space: nowrap; }
+  .filter-sep   { width: 1px; height: 18px; background: var(--border); margin: 0 6px; flex-shrink: 0; }
+  .filter-btn {
+    padding: 4px 11px; border-radius: 4px;
+    border: 1px solid var(--border); background: transparent;
+    color: var(--muted); font-size: 11.5px; cursor: pointer;
+    transition: background .12s, color .12s, border-color .12s;
+    white-space: nowrap;
+  }
+  .filter-btn:hover  { color: var(--text); border-color: rgba(255,255,255,0.18); }
+  .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .reset-btn {
+    margin-left: auto; padding: 4px 12px; border-radius: 4px;
+    border: 1px solid var(--border); background: transparent;
+    color: var(--muted); font-size: 11.5px; cursor: pointer;
+    transition: color .12s, border-color .12s; white-space: nowrap;
+  }
+  .reset-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.18); }
+  .count-badge { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .count-badge em { color: var(--accent); font-style: normal; font-weight: 600; }
+
+  /* ── Controls row ───────────────────── */
+  .controls-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 36px;
+  }
+  .toggle-btn {
+    display: flex; align-items: center; gap: 7px;
+    padding: 6px 14px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--card);
+    color: var(--muted); font-size: 12px; cursor: pointer;
+    transition: all .15s; user-select: none;
+  }
+  .toggle-btn:hover { border-color: rgba(255,255,255,0.2); color: var(--text); }
+  .toggle-btn.on { border-color: var(--accent); color: var(--accent); }
+  .toggle-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--muted); transition: background .15s;
+  }
+  .toggle-btn.on .toggle-dot { background: var(--accent); }
+
+  /* ── Chart wrapper ──────────────────── */
+  .chart-wrap { padding: 0 36px 52px; }
+
+  /* ── Headline ───────────────────────── */
+  .chart-headline { font-size: 16px; font-weight: 700; letter-spacing: -0.3px; margin-bottom: 2px; }
+  .chart-question { font-size: 12px; color: var(--muted); }
+
+  /* ── Legend row ─────────────────────── */
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 14px;
+    margin: 14px 0 4px; font-size: 12px; color: var(--muted);
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .leg-swatch  { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+  /* ── Tooltip ────────────────────────── */
+  .tooltip {
+    position: fixed; background: #0d1018;
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px 13px; font-size: 12px; pointer-events: none;
+    opacity: 0; transition: opacity .08s; z-index: 999;
+    max-width: 240px; box-shadow: 0 8px 28px rgba(0,0,0,.6);
+  }
+  .tooltip strong { display: block; font-size: 13px; color: var(--text); margin-bottom: 4px; }
+  .tt-row {
+    display: flex; justify-content: space-between;
+    gap: 14px; color: var(--muted); font-size: 11.5px; margin-top: 2px;
+  }
+  .tt-val { color: var(--text); font-weight: 500; }
+
+  /* ── Error ──────────────────────────── */
+  #load-error {
+    display:none; padding:40px 36px; font-size:13px;
+    color:#e05a5a; line-height:1.9;
+  }
+  #load-error code {
+    background:rgba(255,255,255,.06); padding:1px 5px;
+    border-radius:3px; font-size:12px;
+  }
+
+  /* ── SVG ────────────────────────────── */
+  svg text { font-family:'Inter',system-ui,sans-serif; }
+  .axis line, .axis path { stroke:rgba(255,255,255,.07); }
+  .axis text { fill:#7b82a0; font-size:11px; }
+  .grid line { stroke:rgba(255,255,255,.04); stroke-dasharray:3,3; }
+  .grid path { stroke:none; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>HR People Analytics</h1>
+  <div class="sub">Salary Distribution by Department</div>
+  <div class="rec" id="record-count">Loading…</div>
+</header>
+
+<!-- Filter bar -->
+<div class="filter-bar" id="filter-bar">
+  <span class="filter-label">Department</span>
+  <div id="dept-filters"></div>
+  <div class="filter-sep"></div>
+  <span class="filter-label">Status</span>
+  <div id="status-filters"></div>
+  <div class="filter-sep"></div>
+  <span class="filter-label">Gender</span>
+  <div id="sex-filters"></div>
+  <button class="reset-btn" id="reset-btn">Reset all</button>
+  <span class="count-badge" id="count-badge"></span>
+</div>
+
+<!-- Toggle + headline -->
+<div class="controls-row">
+  <button class="toggle-btn on" id="toggle-dots">
+    <span class="toggle-dot"></span>
+    Show individual employees
+  </button>
+  <span style="font-size:12px;color:var(--muted)">· hover any box feature for its exact value</span>
+</div>
+
+<!-- Error -->
+<div id="load-error">
+  <strong>Could not load the CSV.</strong><br>
+  Run: <code>python3 -m http.server 8080</code> in the project folder,
+  then open <code>http://localhost:8080/hr_chart1.html</code><br>
+  Make sure <code>HRDataset_v14-1.csv</code> is in the same folder.
+</div>
+
+<!-- Chart -->
+<div class="chart-wrap" id="chart-wrap">
+  <div class="chart-headline">Which department pays the most — and is it fair?</div>
+  <div class="chart-question">Salary spread reveals not just averages, but inequality within each team</div>
+  <div class="legend" id="legend1"></div>
+  <svg id="svg1"></svg>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+// ── Colours per department ──────────────────────────────────────────
+const DEPT_ORDER = [
+  'Production','IT/IS','Sales',
+  'Software Engineering','Admin Offices','Executive Office'
+];
+const DEPT_COLOR = {
+  'Production':           '#5b8dee',
+  'IT/IS':                '#3ecf8e',
+  'Sales':                '#f5a623',
+  'Software Engineering': '#9b6dff',
+  'Admin Offices':        '#2dcbcb',
+  'Executive Office':     '#e05a5a',
+};
+const PERF_COLOR = {
+  'Exceeds':'#3ecf8e','Fully Meets':'#5b8dee',
+  'Needs Improvement':'#f5a623','PIP':'#e05a5a'
+};
+const SEX_COLOR = { 'M':'#5b8dee','F':'#e87ba4' };
+const STATUS_LIST = ['Active','Voluntarily Terminated','Terminated for Cause'];
+
+// ── Tooltip ─────────────────────────────────────────────────────────
+const TT = document.getElementById('tooltip');
+function showTip(html, evt) { TT.innerHTML = html; TT.style.opacity = 1; moveTip(evt); }
+function moveTip(evt) {
+  let x = evt.clientX + 16, y = evt.clientY - 18;
+  if (x + 250 > window.innerWidth)  x = evt.clientX - 258;
+  if (y + 160 > window.innerHeight) y = evt.clientY - 165;
+  TT.style.left = x+'px'; TT.style.top = y+'px';
+}
+function hideTip() { TT.style.opacity = 0; }
+document.addEventListener('mousemove', evt => { if (TT.style.opacity==='1') moveTip(evt); });
+
+// ── Box stats ────────────────────────────────────────────────────────
+function boxStats(arr) {
+  const s   = [...arr].sort(d3.ascending);
+  const q1  = d3.quantile(s,.25);
+  const med = d3.quantile(s,.5);
+  const q3  = d3.quantile(s,.75);
+  const iqr = q3 - q1;
+  const wlo = d3.min(s.filter(v => v >= q1 - 1.5*iqr));
+  const whi = d3.max(s.filter(v => v <= q3 + 1.5*iqr));
+  return { q1, med, q3, wlo, whi, outliers: s.filter(v => v < wlo || v > whi) };
+}
+const fmt = v => '$' + Math.round(v).toLocaleString();
+
+// ── State ────────────────────────────────────────────────────────────
+let ALL_DATA     = [];
+let filters      = { dept:null, status:null, sex:null };
+let showDots     = true;
+let selectedDept = null;
+
+function filtered() {
+  return ALL_DATA.filter(d => {
+    if (filters.dept   && d.dept   !== filters.dept)   return false;
+    if (filters.status && d.status !== filters.status) return false;
+    if (filters.sex    && d.sex    !== filters.sex)    return false;
+    return true;
+  });
+}
+
+// ── Toggle button ────────────────────────────────────────────────────
+const toggleBtn = document.getElementById('toggle-dots');
+toggleBtn.addEventListener('click', () => {
+  showDots = !showDots;
+  toggleBtn.classList.toggle('on', showDots);
+  toggleBtn.querySelector('.toggle-dot').style.background =
+    showDots ? 'var(--accent)' : 'var(--muted)';
+  toggleBtn.childNodes[2].textContent =
+    showDots ? ' Show individual employees' : ' Hide individual employees';
+  drawChart1();
+});
+
+// ── Load CSV ─────────────────────────────────────────────────────────
+d3.csv('./HRDataset_v14-1.csv').then(raw => {
+  ALL_DATA = raw.map(d => ({
+    name:   (d['Employee_Name']    ||'').trim(),
+    dept:   (d['Department']       ||'').trim(),
+    sex:    (d['Sex']              ||'').trim().charAt(0).toUpperCase(),
+    salary: +d['Salary'],
+    perf:   (d['PerformanceScore'] ||'').trim(),
+    status: (d['EmploymentStatus'] ||'').trim(),
+  })).filter(d => d.salary && !isNaN(d.salary) && d.dept);
+
+  document.getElementById('record-count').textContent =
+    `${ALL_DATA.length} employees · columns: Employee_Name, Department, Sex, Salary, PerformanceScore, EmploymentStatus`;
+
+  buildLegend();
+  buildFilterBar();
+  drawChart1();
+  window.addEventListener('resize', drawChart1);
+}).catch(() => {
+  document.getElementById('load-error').style.display = 'block';
+  document.getElementById('record-count').textContent = 'Failed to load CSV';
+});
+
+// ── Legend ────────────────────────────────────────────────────────────
+function buildLegend() {
+  const depts = DEPT_ORDER.filter(d => ALL_DATA.some(r => r.dept === d));
+  document.getElementById('legend1').innerHTML =
+    depts.map(d =>
+      `<span class="legend-item">
+         <span class="leg-swatch" style="background:${DEPT_COLOR[d]};opacity:.7"></span>${d}
+       </span>`
+    ).join('');
+}
+
+// ── Filter bar ────────────────────────────────────────────────────────
+function buildFilterBar() {
+  const depts = DEPT_ORDER.filter(d => ALL_DATA.some(r => r.dept === d));
+  document.getElementById('dept-filters').innerHTML = depts.map(d =>
+    `<button class="filter-btn${filters.dept===d?' active':''}" data-type="dept" data-val="${d}">${d}</button>`
+  ).join('');
+  document.getElementById('status-filters').innerHTML = STATUS_LIST.map(s => {
+    const lbl = s==='Voluntarily Terminated'?'Vol. Terminated':s;
+    return `<button class="filter-btn${filters.status===s?' active':''}" data-type="status" data-val="${s}">${lbl}</button>`;
+  }).join('');
+  document.getElementById('sex-filters').innerHTML =
+    [['Female','F'],['Male','M']].map(([lbl,val]) =>
+      `<button class="filter-btn${filters.sex===val?' active':''}" data-type="sex" data-val="${val}">${lbl}</button>`
+    ).join('');
+
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const type = btn.dataset.type, val = btn.dataset.val;
+      filters[type] = filters[type]===val ? null : val;
+      selectedDept  = null;
+      buildFilterBar();
+      drawChart1();
+    });
+  });
+
+  const n = filtered().length;
+  document.getElementById('count-badge').innerHTML =
+    `Showing <em>${n}</em> of ${ALL_DATA.length} employees`;
+}
+
+document.getElementById('reset-btn').addEventListener('click', () => {
+  filters = { dept:null, status:null, sex:null };
+  selectedDept = null;
+  buildFilterBar(); drawChart1();
+});
+
+// ── Chart 1 ───────────────────────────────────────────────────────────
+function drawChart1() {
+  const wrap  = document.getElementById('chart-wrap');
+  const svgEl = document.getElementById('svg1');
+  const data  = filtered();
+  const depts = DEPT_ORDER.filter(d => data.some(r => r.dept === d));
+
+  const W  = wrap.clientWidth - 72;
+  const H  = 460;
+  const m  = { t:14, r:140, b:60, l:72 };   // right margin for dept labels
+  const iW = W - m.l - m.r;
+  const iH = H - m.t - m.b;
+
+  d3.select(svgEl).selectAll('*').remove();
+  const svg = d3.select(svgEl).attr('width', W).attr('height', H);
+  const g   = svg.append('g').attr('transform', `translate(${m.l},${m.t})`);
+
+  // ── Scales ────────────────────────────────────────────────────────
+  const x = d3.scaleBand().domain(depts).range([0, iW]).padding(0.38);
+  const bw = x.bandwidth();
+
+  const allSals = data.map(d => d.salary);
+  const yMin = Math.floor(d3.min(allSals)/10000)*10000;
+  const yMax = Math.ceil(d3.max(allSals) /10000)*10000;
+  const y = d3.scaleLinear().domain([yMin, yMax]).nice().range([iH, 0]);
+
+  // ── Grid ──────────────────────────────────────────────────────────
+  g.append('g').attr('class','grid')
+    .call(d3.axisLeft(y).ticks(7).tickSize(-iW).tickFormat(''));
+
+  // ── Axes ──────────────────────────────────────────────────────────
+  // X — no tick labels (we'll place dept labels on the right instead)
+  g.append('g').attr('class','axis')
+    .attr('transform',`translate(0,${iH})`)
+    .call(d3.axisBottom(x).tickFormat(''));
+
+  // X axis label
+  g.append('text')
+    .attr('x', iW/2).attr('y', iH + 46)
+    .attr('text-anchor','middle')
+    .attr('fill','#7b82a0').attr('font-size',12)
+    .text('Department');
+
+  // Y axis
+  g.append('g').attr('class','axis')
+    .call(d3.axisLeft(y).ticks(7).tickFormat(d => '$'+(d/1000).toFixed(0)+'k'));
+
+  // Y axis label
+  g.append('text')
+    .attr('transform','rotate(-90)')
+    .attr('x',-iH/2).attr('y',-58)
+    .attr('text-anchor','middle')
+    .attr('fill','#7b82a0').attr('font-size',12)
+    .text('Annual Salary (USD)');
+
+  // ── Per-department ────────────────────────────────────────────────
+  depts.forEach(dept => {
+    const dData  = data.filter(d => d.dept === dept);
+    if (!dData.length) return;
+
+    const dimmed = selectedDept && selectedDept !== dept;
+    const alpha  = dimmed ? 0.07 : 1;
+    const col    = DEPT_COLOR[dept] || '#888';
+    const cx     = x(dept) + bw/2;
+    const vals   = dData.map(d => d.salary);
+    const bs     = boxStats(vals);
+
+    // ── Individual dots (narrow vertical strip) ──────────────────
+    if (showDots) {
+      dData.forEach((d, i) => {
+        // deterministic narrow jitter — max ±6px strip like the reference
+        const seed   = (i * 0.6180339887 * 7.3) % 1;
+        const jitter = (seed - 0.5) * 12;
+        g.append('circle')
+          .attr('cx', cx + jitter)
+          .attr('cy', y(d.salary))
+          .attr('r', 2.8)
+          .attr('fill', col)
+          .attr('opacity', dimmed ? 0.06 : 0.35)
+          .style('cursor','pointer')
+          .on('mousemove', evt => showTip(`
+            <strong>${d.name}</strong>
+            <div class="tt-row"><span>Salary</span><span class="tt-val">${fmt(d.salary)}</span></div>
+            <div class="tt-row"><span>Gender</span><span class="tt-val">${d.sex==='M'?'Male':'Female'}</span></div>
+            <div class="tt-row"><span>Performance</span><span class="tt-val" style="color:${PERF_COLOR[d.perf]||'#888'}">${d.perf}</span></div>
+            <div class="tt-row"><span>Status</span><span class="tt-val">${d.status}</span></div>
+          `, evt))
+          .on('mouseleave', hideTip);
+      });
+    }
+
+    // ── Hover-target helpers ─────────────────────────────────────
+    // Each element: visible line + invisible fat hit area for easy hover
+    const CAP_W  = bw * 0.28;   // whisker cap half-width
+    const BOX_HW = bw * 0.28;   // box half-width
+    const HIT    = 8;            // invisible hit zone radius
+
+    function whiskerLine(y1val, y2val, label) {
+      // Visible line
+      g.append('line')
+        .attr('x1',cx).attr('x2',cx)
+        .attr('y1',y(y1val)).attr('y2',y(y2val))
+        .attr('stroke', col).attr('stroke-width', 1.5)
+        .attr('stroke-dasharray','5,3')
+        .attr('opacity', dimmed ? 0.08 : 0.7)
+        .style('pointer-events','none');
+      // Fat invisible hit zone
+      g.append('line')
+        .attr('x1',cx).attr('x2',cx)
+        .attr('y1',y(y1val)).attr('y2',y(y2val))
+        .attr('stroke','transparent').attr('stroke-width', HIT*2)
+        .style('cursor','crosshair')
+        .on('mousemove', evt => showTip(`<strong>${dept}</strong><div class="tt-row"><span>${label}</span><span class="tt-val">${fmt(label==='Upper Whisker'?bs.whi:bs.wlo)}</span></div>`, evt))
+        .on('mouseleave', hideTip);
+    }
+
+    function whiskerCap(val, label) {
+      g.append('line')
+        .attr('x1', cx-CAP_W).attr('x2', cx+CAP_W)
+        .attr('y1', y(val)).attr('y2', y(val))
+        .attr('stroke', col).attr('stroke-width', 2)
+        .attr('opacity', dimmed ? 0.08 : 0.85)
+        .style('pointer-events','none');
+      // Hit zone
+      g.append('rect')
+        .attr('x', cx-CAP_W-HIT).attr('y', y(val)-HIT)
+        .attr('width', CAP_W*2+HIT*2).attr('height', HIT*2)
+        .attr('fill','transparent')
+        .style('cursor','crosshair')
+        .on('mousemove', evt => showTip(`<strong>${dept}</strong><div class="tt-row"><span>${label}</span><span class="tt-val">${fmt(val)}</span></div>`, evt))
+        .on('mouseleave', hideTip);
+    }
+
+    function boxLine(val, label, strokeCol, strokeW) {
+      g.append('line')
+        .attr('x1', cx-BOX_HW).attr('x2', cx+BOX_HW)
+        .attr('y1', y(val)).attr('y2', y(val))
+        .attr('stroke', strokeCol).attr('stroke-width', strokeW)
+        .attr('opacity', dimmed ? 0.1 : 1)
+        .style('pointer-events','none');
+      g.append('rect')
+        .attr('x', cx-BOX_HW-HIT).attr('y', y(val)-HIT)
+        .attr('width', BOX_HW*2+HIT*2).attr('height', HIT*2)
+        .attr('fill','transparent')
+        .style('cursor','crosshair')
+        .on('mousemove', evt => showTip(`<strong>${dept}</strong><div class="tt-row"><span>${label}</span><span class="tt-val">${fmt(val)}</span></div>`, evt))
+        .on('mouseleave', hideTip);
+    }
+
+    // ── Upper whisker ────────────────────────────────────────────
+    whiskerLine(bs.whi, bs.q3, 'Upper Whisker');
+    whiskerCap(bs.whi, 'Upper Whisker');
+
+    // ── Lower whisker ────────────────────────────────────────────
+    whiskerLine(bs.q1, bs.wlo, 'Lower Whisker');
+    whiskerCap(bs.wlo, 'Lower Whisker');
+
+    // ── IQR Box ──────────────────────────────────────────────────
+    g.append('rect')
+      .attr('x', cx-BOX_HW).attr('y', y(bs.q3))
+      .attr('width', BOX_HW*2).attr('height', y(bs.q1)-y(bs.q3))
+      .attr('rx', 3)
+      .attr('fill', `${col}22`)
+      .attr('stroke', col).attr('stroke-width', 1.8)
+      .attr('opacity', dimmed ? 0.1 : 1)
+      .style('cursor','pointer')
+      .on('click', () => { selectedDept = selectedDept===dept?null:dept; drawChart1(); })
+      .on('mousemove', evt => showTip(`
+        <strong>${dept}</strong>
+        <div class="tt-row"><span>IQR range</span><span class="tt-val">${fmt(bs.q1)} – ${fmt(bs.q3)}</span></div>
+        <div class="tt-row"><span>Spread</span><span class="tt-val">${fmt(bs.q3-bs.q1)}</span></div>
+        <div class="tt-row"><span>Employees</span><span class="tt-val">${dData.length}</span></div>
+      `, evt))
+      .on('mouseleave', hideTip);
+
+    // Q3 line
+    boxLine(bs.q3, 'Q3 (75th pctile)', col, 1.5);
+    // Q1 line
+    boxLine(bs.q1, 'Q1 (25th pctile)', col, 1.5);
+    // Median line
+    boxLine(bs.med, 'Median salary', '#ffffff', 2.5);
+
+    // ── Outliers ─────────────────────────────────────────────────
+    bs.outliers.forEach(v => {
+      g.append('circle')
+        .attr('cx', cx).attr('cy', y(v))
+        .attr('r', 4.5)
+        .attr('fill','none').attr('stroke', col).attr('stroke-width', 1.8)
+        .attr('opacity', dimmed ? 0.07 : 0.8)
+        .style('cursor','pointer')
+        .on('mousemove', evt => showTip(`
+          <strong>Outlier · ${dept}</strong>
+          <div class="tt-row"><span>Salary</span><span class="tt-val">${fmt(v)}</span></div>
+          <div class="tt-row"><span>${v>bs.whi?'Above':'Below'} fence by</span><span class="tt-val">${fmt(Math.abs(v - (v>bs.whi?bs.whi:bs.wlo)))}</span></div>
+        `, evt))
+        .on('mouseleave', hideTip);
+    });
+
+    // ── Dept label to the right of each box ──────────────────────
+    const medY = y(bs.med);
+    svg.append('text')
+      .attr('x', m.l + cx + BOX_HW + 10)
+      .attr('y', medY + m.t + 4)
+      .attr('fill', dimmed ? 'rgba(255,255,255,0.15)' : col)
+      .attr('font-size', 11.5)
+      .attr('font-weight', 500)
+      .attr('dominant-baseline','middle')
+      .text(dept);
+  });
+
+  // ── "Click to reset" hint ─────────────────────────────────────────
+  if (selectedDept) {
+    svg.append('text')
+      .attr('x', W-8).attr('y', 13)
+      .attr('text-anchor','end')
+      .attr('fill','#7b82a0').attr('font-size',11)
+      .text(`Isolated: ${selectedDept} · click box again to reset`);
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Salary Spread — Compensation Architecture</title>
+<link rel="stylesheet" href="style.css">
+
+<!-- Local D3.js (offline compatible) -->
+<script src="d3.min.js"></script>
+<!-- Local SheetJS (offline compatible, for parsing Excel uploads) -->
+<script src="xlsx.full.min.js"></script>
+<!-- Bundled fallback dataset -->
+<script src="data.js"></script>
+</head>
+<body>
+
+<header>
+    <div class="header-title">
+        <h1>The Salary Spread</h1>
+        <p>Analyzing Compensation Architecture across Departmental Hierarchy, Dispersion, Performance Alignment, and Gender Distribution</p>
+    </div>
+    <div class="header-actions">
+        <div class="upload-container">
+            <div class="action-buttons-row">
+                <a href="https://www.kaggle.com/datasets/rhuebner/human-resources-data-set" target="_blank" class="kaggle-link-btn">
+                    <span>🔗 Download from Kaggle</span>
+                </a>
+                <label for="excel-upload" class="upload-btn">
+                    <span>📁 Upload Excel Dataset</span>
+                </label>
+                <input type="file" id="excel-upload" accept=".xlsx, .xls, .csv" style="display: none;">
+            </div>
+            <span class="upload-status" id="upload-status-text">
+                <span class="dataset-dot"></span>
+                <span class="dataset-name">HRDataset_v14-1.csv</span> loaded (311 records)
+            </span>
+        </div>
+    </div>
+</header>
+
+<section class="controls-panel" aria-label="Filters and Toggle View">
+    <div class="filter-controls-group">
+        <div class="filter-box">
+            <label for="filter-dept">Department</label>
+            <select id="filter-dept">
+                <option value="">All Departments</option>
+            </select>
+        </div>
+
+        <div class="filter-box">
+            <label for="filter-performance">Performance Score</label>
+            <select id="filter-performance">
+                <option value="">All Scores</option>
+            </select>
+        </div>
+
+        <div class="filter-box">
+            <label for="filter-gender">Gender</label>
+            <select id="filter-gender">
+                <option value="">All Genders</option>
+            </select>
+        </div>
+
+        <div class="filter-box">
+            <label for="filter-status">Employment Status</label>
+            <select id="filter-status">
+                <option value="">All Statuses</option>
+            </select>
+        </div>
+
+        <button id="btn-reset-filters" class="reset-btn">Reset Filters</button>
+        <span class="showing-count" id="showing-count">Showing <strong>311</strong> of 311 employees</span>
+    </div>
+
+    <div class="metric-toggle-group">
+        <span class="toggle-label">View:</span>
+        <button class="metric-toggle-btn active" data-view="aggregate">Box Plot</button>
+        <button class="metric-toggle-btn" data-view="individual">Individual Employees</button>
+    </div>
+</section>
+
+<section class="chart-card">
+    <div class="chart-headline">Which department pays the most — and is it fair?</div>
+    <div class="chart-question">Salary spread reveals not just averages, but inequality within each team · hover any box feature for its exact value</div>
+    <div class="legend" id="legend1"></div>
+    <div id="load-error">
+        <strong>Could not load the dataset.</strong><br>
+        Upload <code>HRDataset_v14-1.csv</code> or the Kaggle <code>.xlsx</code> file using the button above.
+    </div>
+    <svg id="svg1"></svg>
+</section>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

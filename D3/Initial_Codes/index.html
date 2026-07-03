@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Testing D3</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+
+<body>
+
+    <body class="d-flex align-items-center justify-content-center min-vh-100 m-0">
+        <svg viewBox="0 0 800 500"
+            style="width: 100%; max-width: 800px; height: auto; display: block; margin: 0 auto;"></svg>
+    </body>
+
+    <style>
+        .box-plot rect {
+            stroke-width: 2px;
+        }
+
+        .box-plot line {
+            stroke-width: 2px;
+        }
+
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.8);
+            color: #fff;
+            padding: 12px 16px;
+            border-radius: 6px;
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+            line-height: 1.6;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            border: 1px solid #555;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+            z-index: 100;
+        }
+
+        .tooltip.visible {
+            opacity: 1;
+        }
+    </style>
+
+    <script>
+
+        d3.csv("HRDataset_v14-1.csv").then(data => {
+            console.log(data);
+
+            // --- Data processing ---
+            const salaries = data
+                .map(d => +d.Salary)
+                .filter(d => !isNaN(d))
+                .sort(d3.ascending);
+
+            const min = d3.min(salaries);
+            const q1 = d3.quantile(salaries, 0.25);
+            const median = d3.quantile(salaries, 0.50);
+            const q3 = d3.quantile(salaries, 0.75);
+            const max = d3.max(salaries);
+            const iqr = q3 - q1;
+            const lowerFence = q1 - 1.5 * iqr;
+            const upperFence = q3 + 1.5 * iqr;
+            const outliers = salaries.filter(d => d < lowerFence || d > upperFence);
+            const nonOutliers = salaries.filter(d => d >= lowerFence && d <= upperFence);
+            const lowerWhisker = d3.min(nonOutliers);
+            const upperWhisker = d3.max(nonOutliers);
+
+            // --- SVG setup ---
+            const svg = d3.select("svg");
+            const width = +svg.attr("width") || 800;
+            const height = +svg.attr("height") || 600;
+            const bordercolor = "#ff6691";
+            const color = "#fdb2c6";
+
+            const margin = { top: 40, right: 40, bottom: 50, left: 70 };
+            const innerWidth = width - margin.left - margin.right;
+            const innerHeight = height - margin.top - margin.bottom;
+
+
+            svg.style("font-family", "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif");
+
+            // Y scale (vertical)
+            const yScale = d3.scaleLinear()
+                .domain([0, d3.max(salaries) * 1.1])
+                .range([height - margin.bottom, margin.top]);
+
+            const xCenter = margin.left + innerWidth / 2;
+            const boxWidth = Math.min(80, innerWidth * 0.5);
+
+            // --- Axis and label (fancy version) ---
+            svg.selectAll(".y-axis, .y-axis-label").remove();
+
+            const yAxis = d3.axisLeft(yScale)
+                .ticks(6)                                 // more ticks for a cleaner grid
+                .tickFormat(d => d / 1000 + "k")
+                .tickSizeOuter(0)                         // remove the outer end ticks
+                .tickSizeInner(-innerWidth);              // extend ticks across the plot (acts as light grid lines)
+
+            // Draw the axis
+            const yAxisG = svg.append("g")
+                .attr("class", "y-axis")
+                .attr("transform", `translate(${margin.left}, 0)`)
+                .call(yAxis);
+
+            // 1. Style the axis line (the main vertical line)
+            yAxisG.select(".domain")
+                .style("stroke", "#ff6691")               // match your theme
+                .style("stroke-width", "2px");
+
+            // 2. Style the tick marks (the little horizontal lines)
+            yAxisG.selectAll(".tick line")
+                .style("stroke", "#ddd")                  // soft grey
+                .style("stroke-width", "0.8px")
+                .style("stroke-dasharray", "4,4");        // dashed for subtle grid effect
+
+            // 3. Style the tick labels (text)
+            yAxisG.selectAll(".tick text")
+                .style("font-size", "13px")
+                .style("font-family", "roboto, sans-serif")
+                .style("font-weight", "500")
+                .style("fill", "#444")                    // dark grey for readability
+                .style("letter-spacing", "0.5px")        // a little extra spacing
+                .style("font-variant-numeric", "tabular-nums"); // aligns numbers perfectly
+
+            // 4. Add a background strip for the axis area (optional)
+            const axisBg = svg.append("rect")
+                .attr("x", 0)
+                .attr("y", margin.top)
+                .attr("width", margin.left - 5)           // only behind the axis
+                .attr("height", innerHeight)
+                .attr("fill", "#f9f9f9")                 // very light grey
+                .attr("rx", 4)                            // rounded corners
+                .style("pointer-events", "none")
+                .lower();                                 // put it behind everything
+
+            // 5. Axis label (already fine, but we can tweak)
+            svg.append("text")
+                .attr("class", "y-axis-label")
+                .attr("transform", `rotate(-90)`)
+                .attr("x", -height / 2)
+                .attr("y", 20)
+                .attr("text-anchor", "middle")
+                .style("font-size", "15px")
+                .style("font-weight", "600")
+                .style("font-family", "roboto, sans-serif")
+                .style("fill", "#000")          // mid-slate
+                .style("letter-spacing", "0.8px")
+                .style("text-transform", "uppercase")
+                .text("Salary (USD)");
+
+            // --- Title ---
+            svg.selectAll(".title").remove();
+            svg.append("text")
+                .attr("class", "title")
+                .attr("x", width / 2)
+                .attr("y", margin.top - 10)
+                .attr("text-anchor", "middle")
+                .style("font-size", "20px")
+                .style("font-weight", "700")
+                .style("fill", "#1e293b")          // dark slate
+                .style("letter-spacing", "0.5px")
+                .text("Salary Distribution");
+
+            // --- Tooltip ---
+            let tooltip = d3.select("body").select(".tooltip");
+            if (tooltip.empty()) {
+                tooltip = d3.select("body")
+                    .append("div")
+                    .attr("class", "tooltip")
+                    .style("position", "absolute")
+                    .style("background", "rgba(0,0,0,0.8)")
+                    .style("color", "#fff")
+                    .style("padding", "6px 10px")
+                    .style("border-radius", "4px")
+                    .style("font-size", "13px")
+                    .style("pointer-events", "none")
+                    .style("opacity", "0")
+                    .style("transition", "opacity 0.2s");
+            }
+
+            // Helper: show tooltip with text at mouse position
+            function showTooltip(event, text) {
+                tooltip
+                    .style("opacity", "1")
+                    .html(text)
+                    .style("left", (event.pageX + 12) + "px")
+                    .style("top", (event.pageY - 10) + "px");
+            }
+
+            function hideTooltip() {
+                tooltip.style("opacity", "0");
+            }
+
+            // --- Draw the box plot (clear old) ---
+            svg.selectAll(".box-plot").remove();
+            const plotGroup = svg.append("g").attr("class", "box-plot");
+
+            // ---- ADD GRID LINES HERE ----
+            const gridGroup = plotGroup.insert('g', ':first-child')
+                .attr('class', 'grid-lines')
+                .style('pointer-events', 'none');   // so they don't block hover
+
+            // Choose which salary values to draw lines for
+            // Option A: let D3 pick "nice" values (recommended)
+            const gridValues = yScale.ticks(8);     // ~8 lines
+
+            // Option B: custom array (e.g., every 50k)
+            // const gridValues = d3.range(0, d3.max(salaries) + 50000, 50000);
+
+            // Draw the lines
+            gridGroup.selectAll('line')
+                .data(gridValues)
+                .enter()
+                .append('line')
+                .attr('x1', margin.left)                          // left edge of plotting area
+                .attr('x2', margin.left + innerWidth)            // right edge
+                .attr('y1', d => yScale(d))
+                .attr('y2', d => yScale(d))
+                .attr('stroke', '#ff6691')
+                .attr('stroke-width', 0.8)
+                .attr('stroke-dasharray', '3,3')                 // dashed for subtlety
+                .style('opacity', 1);                          // faded
+
+            // Helper to format currency
+            const fmt = d => "$" + d.toLocaleString();
+
+
+
+            // 1. The Visual Box (Fill + thin stroke)
+            const box = plotGroup.append("rect")
+                .attr("x", xCenter - boxWidth / 2)
+                .attr("y", yScale(q3))
+                .attr("width", boxWidth)
+                .attr("height", yScale(q1) - yScale(q3))
+                .attr("fill", color)
+                .attr("stroke", bordercolor)
+                .attr("stroke-width", 1.5)
+                .style("pointer-events", "none"); // Ignore mouse events on the fill
+
+            // 2. The Hover Overlay (Only responds to stroke)
+            const hoverBox = plotGroup.append("rect")
+                .attr("x", xCenter - boxWidth / 2)
+                .attr("y", yScale(q3))
+                .attr("width", boxWidth)
+                .attr("height", yScale(q1) - yScale(q3))
+                .attr("fill", "none")               // Transparent fill
+                .attr("stroke", "transparent")      // Invisible stroke
+                .attr("stroke-width", 8)            // Thick hit area for easy hovering
+                .style("pointer-events", "stroke")  // 🔑 Only triggers on the stroke!
+                .on("mouseenter", function (event) {
+                    showTooltipForHalf(event, this, q1, q3);
+                })
+                .on("mousemove", function (event) {
+                    showTooltipForHalf(event, this, q1, q3);
+                })
+                .on("mouseleave", hideTooltip);
+
+            // Helper: Decide Q1 or Q3 based on mouse Y position relative to the box center
+            function showTooltipForHalf(event, element, q1, q3) {
+                // Get mouse position in data space
+                const [mx, my] = d3.pointer(event, plotGroup.node());
+                const mouseValue = yScale.invert(my);
+
+                // Use the median to decide which half
+                const median = (q1 + q3) / 2;
+                const eps = 1e-6;
+
+                let label;
+                if (mouseValue > median + eps) {
+                    label = `Q3: ${fmt(q3)}`;   // Top half of the box (higher value)
+                } else if (mouseValue < median - eps) {
+                    label = `Q1: ${fmt(q1)}`;   // Bottom half of the box (lower value)
+                } else {
+                    // Exactly on the median line – show both or default to one
+                    label = `Q1: ${fmt(q1)}<br>Q3: ${fmt(q3)}`;
+                }
+
+                showTooltip(event, label);
+            }
+
+
+            // 2. Median line
+            const medianLine = plotGroup.append("line")
+                .attr("x1", xCenter - boxWidth / 2)
+                .attr("x2", xCenter + boxWidth / 2)
+                .attr("y1", yScale(median))
+                .attr("y2", yScale(median))
+                .attr("stroke", "#ff6691")
+                .attr("stroke-width", 2)
+                .on("mouseenter", function (event) {
+                    showTooltip(event, `Median: ${fmt(median)}`);
+                })
+                .on("mousemove", function (event) {
+                    showTooltip(event, `Median: ${fmt(median)}`);
+                })
+                .on("mouseleave", hideTooltip);
+
+            // 3. Whiskers (vertical lines)
+            // Upper whisker (from Q3 to upperWhisker)
+            const upperWhiskerLine = plotGroup.append("line")
+                .attr("x1", xCenter)
+                .attr("x2", xCenter)
+                .attr("y1", yScale(q3))
+                .attr("y2", yScale(upperWhisker))
+                .attr("stroke", bordercolor)
+                .attr("stroke-width", 1.5)
+                .on("mouseenter", function (event) {
+                    showTooltip(event, `Upper Whisker: ${fmt(upperWhisker)}`);
+                })
+                .on("mousemove", function (event) {
+                    showTooltip(event, `Upper Whisker: ${fmt(upperWhisker)}`);
+                })
+                .on("mouseleave", hideTooltip);
+
+            // Lower whisker (from Q1 to lowerWhisker)
+            const lowerWhiskerLine = plotGroup.append("line")
+                .attr("x1", xCenter)
+                .attr("x2", xCenter)
+                .attr("y1", yScale(q1))
+                .attr("y2", yScale(lowerWhisker))
+                .attr("stroke", bordercolor)
+                .attr("stroke-width", 1.5)
+                .on("mouseenter", function (event) {
+                    showTooltip(event, `Lower Whisker: ${fmt(lowerWhisker)}`);
+                })
+                .on("mousemove", function (event) {
+                    showTooltip(event, `Lower Whisker: ${fmt(lowerWhisker)}`);
+                })
+                .on("mouseleave", hideTooltip);
+
+            // 4. Whisker caps (horizontal lines)
+            // Top cap (upperWhisker)
+            const upperCap = plotGroup.append("line")
+                .attr("x1", xCenter - 10)
+                .attr("x2", xCenter + 10)
+                .attr("y1", yScale(upperWhisker))
+                .attr("y2", yScale(upperWhisker))
+                .attr("stroke", bordercolor)
+                .attr("stroke-width", 1.5)
+                .on("mouseenter", function (event) {
+                    showTooltip(event, `Upper Whisker: ${fmt(upperWhisker)}`);
+                })
+                .on("mousemove", function (event) {
+                    showTooltip(event, `Upper Whisker: ${fmt(upperWhisker)}`);
+                })
+                .on("mouseleave", hideTooltip);
+
+            // Bottom cap (lowerWhisker)
+            const lowerCap = plotGroup.append("line")
+                .attr("x1", xCenter - 10)
+                .attr("x2", xCenter + 10)
+                .attr("y1", yScale(lowerWhisker))
+                .attr("y2", yScale(lowerWhisker))
+                .attr("stroke", bordercolor)
+                .attr("stroke-width", 1.5)
+                .on("mouseenter", function (event) {
+                    showTooltip(event, `Lower Whisker: ${fmt(lowerWhisker)}`);
+                })
+                .on("mousemove", function (event) {
+                    showTooltip(event, `Lower Whisker: ${fmt(lowerWhisker)}`);
+                })
+                .on("mouseleave", hideTooltip);
+
+            // 5. Outliers (circles with jitter)
+            plotGroup.selectAll(".outlier")
+                .data(outliers)
+                .join("circle")
+                .attr("class", "outlier")
+                .attr("cx", d => {
+                    // Spread them within 40% of the box width on each side
+                    const jitterRange = boxWidth * 0.4;
+                    return xCenter + (Math.random() - 0.5) * 2 * jitterRange;
+                })
+                .attr("cy", d => yScale(d))
+                .attr("r", 4)  // Now you can keep a readable size!
+                .attr("fill", "red")
+                .attr("stroke", "black")
+                .attr("stroke-width", 0.5)
+                .style("opacity", 0.8)  // Slight transparency helps show density
+                .on("mouseenter", function (event, d) {
+                    showTooltip(event, `Outlier: ${fmt(d)}`);
+                })
+                .on("mousemove", function (event, d) {
+                    showTooltip(event, `Outlier: ${fmt(d)}`);
+                })
+                .on("mouseleave", hideTooltip);
+
+
+
+
+            // (Optional) Add a background overlay that shows a summary if you want, but we'll skip it to avoid interference.
+        });
+
+
+
+
+    </script>
+</body>
+
+</html>
