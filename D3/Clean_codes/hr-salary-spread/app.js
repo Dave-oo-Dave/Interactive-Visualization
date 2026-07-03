@@ -253,7 +253,7 @@ function drawChart1() {
     .attr('x', -iH / 2).attr('y', -54)
     .attr('text-anchor', 'middle')
     .attr('fill', '#475569').attr('font-size', 12)
-    .text('Annual Salary (USD)');
+    .text('----- Annual Salary (USD) -----> ');
 
   // ── Per-department ──────────────────────────────────────────
   depts.forEach(dept => {
