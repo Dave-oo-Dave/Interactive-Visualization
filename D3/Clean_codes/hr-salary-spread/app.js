@@ -402,7 +402,7 @@ function drawChart1() {
     svg.append('text')
       .attr('x', W - 8).attr('y', 13)
       .attr('text-anchor', 'end')
-      .attr('fill', '#94a3b8').attr('font-size', 8)
+      .attr('fill', '#94a3b8').attr('font-size', 11)
       .text(`Isolated: ${selectedDept} · click box again to reset`);
   }
 }
