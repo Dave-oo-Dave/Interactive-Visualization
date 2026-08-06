@@ -23,11 +23,6 @@ const PERF_COLOR = {
   'Needs Improvement':  '#E69F00',
   'PIP':                '#D55E00',
 };
-const STATUS_COLOR = {
-  'Active':                 '#009E73', // bluish green = still here
-  'Voluntarily Terminated': '#D55E00', // vermillion = left
-};
-const STATUS_GROUPS = ['Active', 'Voluntarily Terminated'];
 const SEX_LABEL = { 'M': 'Male', 'F': 'Female' };
 
 // ── Tooltip ───────────────────────────────────────────────────
@@ -79,7 +74,6 @@ function statsTooltip(title, bs, n) {
 // ── State ─────────────────────────────────────────────────────
 let ALL_DATA      = [];
 let showDots      = false;   // "Individual Employees" view toggles this on
-let groupBy       = 'dept';  // 'dept' | 'status' — what the boxes are grouped by
 // 'all' | 'Active' | 'Voluntarily Terminated' — restricts every box to one
 // employment status, so a department's boxes can be read for leavers alone
 // and compared against the same department's stayers.
@@ -96,23 +90,9 @@ document.querySelectorAll('#view-toggle-group .metric-toggle-btn').forEach(btn =
   });
 });
 
-// ── Group-by toggle: Department vs. Employment Status ────────
-document.querySelectorAll('#groupby-toggle-group .metric-toggle-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('#groupby-toggle-group .metric-toggle-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    groupBy = btn.dataset.group;
-    selectedGroup = null;
-    syncStatusFilterAvailability();
-    updateHeadline();
-    drawChart1();
-  });
-});
-
 // ── Status filter: All / Active / Voluntarily Terminated ──────
 document.querySelectorAll('#status-filter-group .metric-toggle-btn').forEach(btn => {
   btn.addEventListener('click', () => {
-    if (btn.disabled) return;
     document.querySelectorAll('#status-filter-group .metric-toggle-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     statusFilter = btn.dataset.status;
@@ -124,30 +104,10 @@ document.querySelectorAll('#status-filter-group .metric-toggle-btn').forEach(btn
   });
 });
 
-// Grouping by status already splits the chart by status, so filtering to one
-// as well would collapse it to a single box. The filter is switched off and
-// reset to All whenever that grouping is active.
-function syncStatusFilterAvailability() {
-  const off = groupBy === 'status';
-  if (off) statusFilter = 'all';
-  document.querySelectorAll('#status-filter-group .metric-toggle-btn').forEach(b => {
-    b.disabled = off;
-    b.classList.toggle('active', !off && b.dataset.status === statusFilter);
-  });
-  document.getElementById('status-filter-group').classList.toggle('is-disabled', off);
-}
-
-// ── Headline text (swaps with the group-by toggle) ────────────
+// ── Headline text (follows the status filter) ────────────────
 function updateHeadline() {
-  const headline = document.querySelector('.chart-headline');
-  const question  = document.querySelector('.chart-question');
-  if (groupBy === 'status') {
-    headline.textContent = 'Does leaving cost you? Active vs. Voluntarily Terminated pay';
-    question.textContent = 'Comparing salary spread for current employees against those who chose to leave · hover any box feature for its exact value';
-  } else {
-    headline.textContent = 'Which department pays the most — and is it fair?';
-    question.textContent = 'Salary spread reveals not just averages, but inequality within each team · hover any box feature for its exact value';
-  }
+  const question = document.querySelector('.chart-question');
+  question.textContent = 'Salary spread reveals not just averages, but inequality within each team · hover any box feature for its exact value';
   if (statusFilter === 'Voluntarily Terminated') {
     question.textContent += ' · showing only employees who left voluntarily — compare against Active to see whether leavers were the lower-paid half of their department';
   } else if (statusFilter === 'Active') {
@@ -157,20 +117,16 @@ function updateHeadline() {
 
 // ── Chart ─────────────────────────────────────────────────────
 function drawChart1() {
-  const wrap    = document.querySelector('.chart-card');
-  const svgEl   = document.getElementById('svg1');
-  const isStatus = groupBy === 'status';
+  const wrap  = document.querySelector('.chart-card');
+  const svgEl = document.getElementById('svg1');
 
   let data = ALL_DATA;
   if (statusFilter !== 'all') data = data.filter(d => d.status === statusFilter);
-  if (isStatus) data = data.filter(d => d.status === 'Active' || d.status === 'Voluntarily Terminated');
 
-  const groups = isStatus
-    ? STATUS_GROUPS.filter(s => data.some(r => r.status === s))
-    : DEPT_ORDER.filter(d => data.some(r => r.dept === d));
-  const keyOf     = isStatus ? (d => d.status) : (d => d.dept);
-  const colorOf   = isStatus ? (g => STATUS_COLOR[g]) : (g => DEPT_COLOR[g] || '#64748b');
-  const axisLabel = isStatus ? 'Employment Status' : 'Department';
+  // Departments with nothing left under the active filter drop out rather
+  // than draw an empty slot.
+  const groups  = DEPT_ORDER.filter(d => data.some(r => r.dept === d));
+  const colorOf = g => DEPT_COLOR[g] || '#64748b';
 
   const W  = Math.min(Math.max(wrap.clientWidth - 56, 480), 1000);
   const H  = 460;
@@ -222,7 +178,7 @@ function drawChart1() {
     .attr('x', iW / 2).attr('y', iH + 70)
     .attr('text-anchor', 'middle')
     .style('fill', '#475569').style('font-size', '14px').style('font-weight', 600)
-    .text(axisLabel);
+    .text('Department');
 
   g.append('g').attr('class', 'axis')
     .call(d3.axisLeft(y).ticks(7).tickFormat(d => '$' + (d / 1000).toFixed(0) + 'k'))
@@ -237,7 +193,7 @@ function drawChart1() {
 
   // ── Per-group (department or employment status) ─────────────
   groups.forEach(group => {
-    const gData = data.filter(d => keyOf(d) === group);
+    const gData = data.filter(d => d.dept === group);
     if (!gData.length) return;
 
     const dimmed = selectedGroup && selectedGroup !== group;
