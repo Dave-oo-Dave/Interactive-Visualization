@@ -86,6 +86,12 @@ body {
 
 .metric-toggle-btn:hover { color: var(--text-primary); }
 
+/* Status filter is switched off while grouping by status — see
+   syncStatusFilterAvailability() in app.js */
+.metric-toggle-group.is-disabled { opacity: 0.45; }
+.metric-toggle-btn:disabled { cursor: not-allowed; }
+.metric-toggle-btn:disabled:hover { color: var(--text-secondary); }
+
 .metric-toggle-btn.active {
     color: #ffffff;
     background: var(--primary);

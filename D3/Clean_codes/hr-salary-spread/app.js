@@ -29,11 +29,6 @@ const STATUS_COLOR = {
 };
 const STATUS_GROUPS = ['Active', 'Voluntarily Terminated'];
 const SEX_LABEL = { 'M': 'Male', 'F': 'Female' };
-const SEX_ORDER = ['F', 'M'];
-// Okabe-Ito's blue/orange pair — the most reliably distinguishable two colors
-// in the set under every common color vision deficiency. Used only in Compare
-// mode, where gender (not department) is what the box color has to encode.
-const SEX_COLOR = { 'F': '#E69F00', 'M': '#0072B2' };
 
 // ── Tooltip ───────────────────────────────────────────────────
 const TT = document.getElementById('tooltip');
@@ -62,7 +57,7 @@ const fmt = v => '$' + Math.round(v).toLocaleString();
 
 // Full box breakdown shown on hover, no matter which feature (whisker,
 // quartile line, or box) triggered it.
-function statsTooltip(title, bs, n, extraHtml) {
+function statsTooltip(title, bs, n) {
   const rows = [
     ['Upper Whisker',    bs.whi],
     ['Q3 (75th pctile)', bs.q3],
@@ -78,28 +73,17 @@ function statsTooltip(title, bs, n, extraHtml) {
     ${rowsHtml}
     <div class="tt-row"><span>IQR (Q3 − Q1)</span><span class="tt-val">${fmt(bs.q3 - bs.q1)}</span></div>
     <div class="tt-row"><span>Employees</span><span class="tt-val">${n}</span></div>
-    ${extraHtml || ''}
   `;
-}
-
-// In Compare mode the whole point is the difference between the two boxes,
-// so the median gap against the other gender in the same group is stated
-// outright rather than left to be eyeballed off the axis.
-function medianGapRow(sex, bs, siblingBs) {
-  if (!siblingBs) return '';
-  const diff  = bs.med - siblingBs.med;
-  const other = SEX_LABEL[sex === 'F' ? 'M' : 'F'];
-  const sign  = diff >= 0 ? '+' : '−';
-  const color = diff >= 0 ? '#009E73' : '#D55E00';
-  return `<div class="tt-row"><span>Median vs ${other}</span>
-    <span class="tt-val" style="color:${color}">${sign}${fmt(Math.abs(diff))}</span></div>`;
 }
 
 // ── State ─────────────────────────────────────────────────────
 let ALL_DATA      = [];
 let showDots      = false;   // "Individual Employees" view toggles this on
 let groupBy       = 'dept';  // 'dept' | 'status' — what the boxes are grouped by
-let genderFilter  = 'all';   // 'all' | 'F' | 'M' — restricts every box to one gender
+// 'all' | 'Active' | 'Voluntarily Terminated' — restricts every box to one
+// employment status, so a department's boxes can be read for leavers alone
+// and compared against the same department's stayers.
+let statusFilter  = 'all';
 let selectedGroup = null;
 
 // ── View toggle: Box Plot vs Individual Employees ────────────
@@ -119,17 +103,19 @@ document.querySelectorAll('#groupby-toggle-group .metric-toggle-btn').forEach(bt
     btn.classList.add('active');
     groupBy = btn.dataset.group;
     selectedGroup = null;
+    syncStatusFilterAvailability();
     updateHeadline();
     drawChart1();
   });
 });
 
-// ── Gender filter: All / Female / Male ────────────────────────
-document.querySelectorAll('#gender-toggle-group .metric-toggle-btn').forEach(btn => {
+// ── Status filter: All / Active / Voluntarily Terminated ──────
+document.querySelectorAll('#status-filter-group .metric-toggle-btn').forEach(btn => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('#gender-toggle-group .metric-toggle-btn').forEach(b => b.classList.remove('active'));
+    if (btn.disabled) return;
+    document.querySelectorAll('#status-filter-group .metric-toggle-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
-    genderFilter = btn.dataset.gender;
+    statusFilter = btn.dataset.status;
     // The isolated group may not survive the new filter, so clear it rather
     // than leave every box dimmed with nothing highlighted.
     selectedGroup = null;
@@ -137,6 +123,19 @@ document.querySelectorAll('#gender-toggle-group .metric-toggle-btn').forEach(btn
     drawChart1();
   });
 });
+
+// Grouping by status already splits the chart by status, so filtering to one
+// as well would collapse it to a single box. The filter is switched off and
+// reset to All whenever that grouping is active.
+function syncStatusFilterAvailability() {
+  const off = groupBy === 'status';
+  if (off) statusFilter = 'all';
+  document.querySelectorAll('#status-filter-group .metric-toggle-btn').forEach(b => {
+    b.disabled = off;
+    b.classList.toggle('active', !off && b.dataset.status === statusFilter);
+  });
+  document.getElementById('status-filter-group').classList.toggle('is-disabled', off);
+}
 
 // ── Headline text (swaps with the group-by toggle) ────────────
 function updateHeadline() {
@@ -149,10 +148,10 @@ function updateHeadline() {
     headline.textContent = 'Which department pays the most — and is it fair?';
     question.textContent = 'Salary spread reveals not just averages, but inequality within each team · hover any box feature for its exact value';
   }
-  if (genderFilter === 'compare') {
-    question.textContent += ' · female vs male shown side by side within each group';
-  } else if (genderFilter !== 'all') {
-    question.textContent += ` · showing ${SEX_LABEL[genderFilter].toLowerCase()} employees only`;
+  if (statusFilter === 'Voluntarily Terminated') {
+    question.textContent += ' · showing only employees who left voluntarily — compare against Active to see whether leavers were the lower-paid half of their department';
+  } else if (statusFilter === 'Active') {
+    question.textContent += ' · showing only current employees';
   }
 }
 
@@ -162,10 +161,8 @@ function drawChart1() {
   const svgEl   = document.getElementById('svg1');
   const isStatus = groupBy === 'status';
 
-  const isCompare = genderFilter === 'compare';
-
   let data = ALL_DATA;
-  if (!isCompare && genderFilter !== 'all') data = data.filter(d => d.sex === genderFilter);
+  if (statusFilter !== 'all') data = data.filter(d => d.status === statusFilter);
   if (isStatus) data = data.filter(d => d.status === 'Active' || d.status === 'Voluntarily Terminated');
 
   const groups = isStatus
@@ -195,11 +192,8 @@ function drawChart1() {
   }
 
   // ── Scales ────────────────────────────────────────────────
-  // Compare mode fits two boxes per band, so the bands are given more of the
-  // width to spend and an inner scale splits each one.
-  const x = d3.scaleBand().domain(groups).range([0, iW]).padding(isCompare ? 0.22 : 0.38);
+  const x = d3.scaleBand().domain(groups).range([0, iW]).padding(0.38);
   const bw = x.bandwidth();
-  const xSex = d3.scaleBand().domain(SEX_ORDER).range([0, bw]).padding(0.14);
 
   const allSals = data.map(d => d.salary);
   const yMin = Math.floor(d3.min(allSals) / 10000) * 10000;
@@ -222,9 +216,7 @@ function drawChart1() {
     .style('font-size', '14px')
     .style('font-weight', 700)
     .attr('dy', '1.6em')
-    // In Compare mode the box color already means gender, so the tick labels
-    // drop their department colors rather than encode a second thing at once.
-    .style('fill', gName => isCompare ? '#334155' : colorOf(gName));
+    .style('fill', gName => colorOf(gName));
 
   g.append('text')
     .attr('x', iW / 2).attr('y', iH + 70)
@@ -249,48 +241,16 @@ function drawChart1() {
     if (!gData.length) return;
 
     const dimmed = selectedGroup && selectedGroup !== group;
-
-    // One series per band normally; in Compare mode, one per gender. Every
-    // series carries its own slot so the drawing code below is identical
-    // either way — it never has to ask which mode it's in.
-    const series = isCompare
-      ? SEX_ORDER
-          .map(sex => ({
-            sex,
-            title: `${group} · ${SEX_LABEL[sex]}`,
-            rows:  gData.filter(d => d.sex === sex),
-            col:   SEX_COLOR[sex],
-            slotX: x(group) + xSex(sex),
-            slotW: xSex.bandwidth(),
-          }))
-          .filter(s => s.rows.length)
-      : [{
-          sex: null,
-          title: group,
-          rows:  gData,
-          col:   colorOf(group),
-          slotX: x(group),
-          slotW: bw,
-        }];
-
-    // Precomputed so each box can name its median gap against the other gender.
-    const statsBySex = {};
-    if (isCompare) series.forEach(s => { statsBySex[s.sex] = boxStats(s.rows.map(d => d.salary)); });
-
-    series.forEach(s => {
-    const col  = s.col;
-    const cx   = s.slotX + s.slotW / 2;
-    const bs   = isCompare ? statsBySex[s.sex] : boxStats(s.rows.map(d => d.salary));
-    const gapHtml = isCompare
-      ? medianGapRow(s.sex, bs, statsBySex[s.sex === 'F' ? 'M' : 'F'])
-      : '';
-    const tipHtml = () => statsTooltip(s.title, bs, s.rows.length, gapHtml);
+    const col    = colorOf(group);
+    const cx     = x(group) + bw / 2;
+    const vals   = gData.map(d => d.salary);
+    const bs     = boxStats(vals);
 
     // ── Individual dots ─────────────────────────────────────
     if (showDots) {
-      s.rows.forEach((d, i) => {
+      gData.forEach((d, i) => {
         const seed   = (i * 0.6180339887 * 7.3) % 1;
-        const jitter = (seed - 0.5) * Math.min(12, s.slotW * 0.5);
+        const jitter = (seed - 0.5) * 12;
         g.append('circle')
           .attr('cx', cx + jitter)
           .attr('cy', y(d.salary))
@@ -309,9 +269,9 @@ function drawChart1() {
       });
     }
 
-    const CAP_W  = s.slotW * 0.28;
-    const BOX_HW = s.slotW * 0.28;
-    const HIT    = isCompare ? 5 : 8;   // narrower slots — keep hit areas from overlapping
+    const CAP_W  = bw * 0.28;
+    const BOX_HW = bw * 0.28;
+    const HIT    = 8;
 
     // Every hit-area below shares this — hovering any box feature (whisker,
     // cap, quartile line, or the box itself) can also click-to-isolate,
@@ -332,7 +292,7 @@ function drawChart1() {
         .attr('stroke', 'transparent').attr('stroke-width', HIT * 2)
         .style('cursor', 'pointer')
         .on('click', toggleIsolate)
-        .on('mousemove', evt => showTip(tipHtml(), evt))
+        .on('mousemove', evt => showTip(statsTooltip(group, bs, gData.length), evt))
         .on('mouseleave', hideTip);
     }
 
@@ -349,7 +309,7 @@ function drawChart1() {
         .attr('fill', 'transparent')
         .style('cursor', 'pointer')
         .on('click', toggleIsolate)
-        .on('mousemove', evt => showTip(tipHtml(), evt))
+        .on('mousemove', evt => showTip(statsTooltip(group, bs, gData.length), evt))
         .on('mouseleave', hideTip);
     }
 
@@ -366,7 +326,7 @@ function drawChart1() {
         .attr('fill', 'transparent')
         .style('cursor', 'pointer')
         .on('click', toggleIsolate)
-        .on('mousemove', evt => showTip(tipHtml(), evt))
+        .on('mousemove', evt => showTip(statsTooltip(group, bs, gData.length), evt))
         .on('mouseleave', hideTip);
     }
 
@@ -385,7 +345,7 @@ function drawChart1() {
       .attr('opacity', dimmed ? 0.12 : 1)
       .style('cursor', 'pointer')
       .on('click', toggleIsolate)
-      .on('mousemove', evt => showTip(tipHtml(), evt))
+      .on('mousemove', evt => showTip(statsTooltip(group, bs, gData.length), evt))
       .on('mouseleave', hideTip);
 
     boxLine(bs.q3, col, 1.5);
@@ -401,30 +361,12 @@ function drawChart1() {
         .attr('opacity', dimmed ? 0.1 : 0.9)
         .style('cursor', 'pointer')
         .on('mousemove', evt => showTip(`
-          <strong>Outlier · ${s.title}</strong>
+          <strong>Outlier · ${group}</strong>
           <div class="tt-row"><span>Salary</span><span class="tt-val">${fmt(v)}</span></div>
         `, evt))
         .on('mouseleave', hideTip);
     });
-    });
   });
-
-  // ── Gender legend (Compare mode only) ───────────────────────
-  if (isCompare) {
-    const legend = g.append('g').attr('transform', 'translate(4,2)');
-    SEX_ORDER.forEach((sex, i) => {
-      const row = legend.append('g').attr('transform', `translate(0,${i * 19})`);
-      row.append('rect')
-        .attr('width', 12).attr('height', 12).attr('rx', 3)
-        .attr('fill', SEX_COLOR[sex]).attr('fill-opacity', 0.18)
-        .attr('stroke', SEX_COLOR[sex]).attr('stroke-width', 1.8);
-      row.append('text')
-        .attr('x', 18).attr('y', 10)
-        .style('font-size', '12px').style('font-weight', 600)
-        .style('fill', SEX_COLOR[sex])
-        .text(SEX_LABEL[sex]);
-    });
-  }
 
   if (selectedGroup) {
     svg.append('text')
