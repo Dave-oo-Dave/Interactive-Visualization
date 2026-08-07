@@ -79,6 +79,8 @@ let showDots      = false;   // "Individual Employees" view toggles this on
 // and compared against the same department's stayers.
 let statusFilter  = 'all';
 let selectedGroup = null;
+// Department whose position list is open, set by clicking its x-axis label.
+let openDept      = null;
 
 // ── View toggle: Box Plot vs Individual Employees ────────────
 document.querySelectorAll('#view-toggle-group .metric-toggle-btn').forEach(btn => {
@@ -101,18 +103,61 @@ document.querySelectorAll('#status-filter-group .metric-toggle-btn').forEach(btn
     selectedGroup = null;
     updateHeadline();
     drawChart1();
+    renderPositions();   // keep the open list describing the same people as the chart
   });
 });
 
 // ── Headline text (follows the status filter) ────────────────
 function updateHeadline() {
   const question = document.querySelector('.chart-question');
-  question.textContent = 'Salary spread reveals not just averages, but inequality within each team · hover any box feature for its exact value';
+  question.textContent = 'Salary spread reveals not just averages, but inequality within each team · click a department name below the chart to list its positions';
   if (statusFilter === 'Voluntarily Terminated') {
     question.textContent += ' · showing only employees who left voluntarily — compare against Active to see whether leavers were the lower-paid half of their department';
   } else if (statusFilter === 'Active') {
     question.textContent += ' · showing only current employees';
   }
+}
+
+// ── Position list for one department ─────────────────────────
+// Opened by clicking a department's x-axis label. Deliberately a plain table,
+// not another chart: the box plot above already shows the department's spread,
+// what's missing is which roles make it up and what each one pays. Follows the
+// status filter so the list always describes the same people as the chart.
+function renderPositions() {
+  const card = document.getElementById('positions-card');
+  if (!openDept) { card.style.display = 'none'; return; }
+
+  let rows = ALL_DATA.filter(d => d.dept === openDept);
+  if (statusFilter !== 'all') rows = rows.filter(d => d.status === statusFilter);
+
+  const byPos = Array.from(d3.group(rows, d => d.position), ([position, rs]) => ({
+    position,
+    n:   rs.length,
+    med: d3.median(rs, r => r.salary),
+  })).sort((a, b) => d3.descending(a.med, b.med));
+
+  document.getElementById('positions-title').innerHTML =
+    `Positions in ${openDept}<span class="positions-close" id="positions-close">Close ✕</span>`;
+  document.getElementById('positions-sub').textContent = byPos.length
+    ? `${byPos.length} role${byPos.length === 1 ? '' : 's'} · ${rows.length} employee${rows.length === 1 ? '' : 's'} · ordered by median pay`
+    : 'No employees in this department under the current filter';
+
+  document.getElementById('positions-table').innerHTML = byPos.length ? `
+    <thead><tr>
+      <th>Position</th><th>Employees</th><th>Median</th>
+    </tr></thead>
+    <tbody>${byPos.map(p => `<tr>
+      <td>${p.position}</td>
+      <td>${p.n}</td>
+      <td>${fmt(p.med)}</td>
+    </tr>`).join('')}</tbody>` : '';
+
+  card.style.display = 'block';
+  document.getElementById('positions-close').onclick = () => {
+    openDept = null;
+    drawChart1();
+    renderPositions();
+  };
 }
 
 // ── Chart ─────────────────────────────────────────────────────
@@ -168,11 +213,23 @@ function drawChart1() {
 
   // .style() (inline) beats the .axis text CSS rule, so these sizes/colors
   // actually stick instead of being silently overridden by the stylesheet.
+  // Department names double as the control for the position list below.
   xAxis.selectAll('.tick text')
     .style('font-size', '14px')
     .style('font-weight', 700)
     .attr('dy', '1.6em')
-    .style('fill', gName => colorOf(gName));
+    .style('fill', gName => colorOf(gName))
+    .style('cursor', 'pointer')
+    .style('text-decoration', gName => gName === openDept ? 'underline' : null)
+    .on('click', (evt, gName) => {
+      openDept = openDept === gName ? null : gName;
+      hideTip();   // the label is redrawn below, so mouseleave never fires
+      drawChart1();
+      renderPositions();
+    })
+    .on('mousemove', (evt, gName) => showTip(
+      `<strong>${gName}</strong><div class="tt-row"><span>Click to list its positions</span></div>`, evt))
+    .on('mouseleave', hideTip);
 
   g.append('text')
     .attr('x', iW / 2).attr('y', iH + 70)
@@ -336,6 +393,8 @@ function drawChart1() {
 // ── Init ──────────────────────────────────────────────────────
 function init(data) {
   ALL_DATA = data;
+  updateHeadline();     // surfaces the click-a-department hint on first paint
+  renderPositions();    // nothing open yet, so this just asserts the closed state
   drawChart1();
   window.addEventListener('resize', drawChart1);
 }

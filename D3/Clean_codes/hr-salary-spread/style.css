@@ -92,6 +92,53 @@ body {
     box-shadow: var(--shadow-sm);
 }
 
+/* ---------- Position list (opened from an x-axis label) ---------- */
+#positions-card {
+    display: none;
+    margin-top: 1.5rem;
+}
+
+.positions-close {
+    float: right;
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.positions-close:hover { color: var(--text-primary); }
+
+.positions-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 0.9rem;
+    font-size: 0.85rem;
+}
+
+.positions-table th,
+.positions-table td {
+    text-align: right;
+    padding: 0.5rem 0.6rem;
+    border-bottom: 1px solid var(--border-color);
+    white-space: nowrap;
+}
+
+.positions-table th {
+    font-family: var(--font-heading);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+}
+
+.positions-table th:first-child,
+.positions-table td:first-child { text-align: left; white-space: normal; }
+
+.positions-table tbody tr:last-child td { border-bottom: none; }
+.positions-table tbody tr:hover { background: #f8fafc; }
+
 /* ---------- Chart card ---------- */
 .chart-card {
     background: var(--bg-card);
