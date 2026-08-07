@@ -110,7 +110,7 @@ document.querySelectorAll('#status-filter-group .metric-toggle-btn').forEach(btn
 // ── Headline text (follows the status filter) ────────────────
 function updateHeadline() {
   const question = document.querySelector('.chart-question');
-  question.textContent = 'Click a department name below the chart to list its positions · hover any box feature for its exact value';
+  question.textContent = 'Hover any box feature for its exact value';
   if (statusFilter === 'Voluntarily Terminated') {
     question.textContent += ' · showing only employees who left voluntarily — compare against Active to see whether leavers were the lower-paid half of their department';
   } else if (statusFilter === 'Active') {
@@ -134,6 +134,8 @@ function renderPositions() {
     position,
     n:   rs.length,
     med: d3.median(rs, r => r.salary),
+    lo:  d3.min(rs, r => r.salary),
+    hi:  d3.max(rs, r => r.salary),
   })).sort((a, b) => d3.descending(a.med, b.med));
 
   document.getElementById('positions-title').innerHTML =
@@ -144,12 +146,14 @@ function renderPositions() {
 
   document.getElementById('positions-table').innerHTML = byPos.length ? `
     <thead><tr>
-      <th>Position</th><th>Employees</th><th>Median</th>
+      <th>Position</th><th>Employees</th><th>Median</th><th>Lowest</th><th>Highest</th>
     </tr></thead>
     <tbody>${byPos.map(p => `<tr>
       <td>${p.position}</td>
       <td>${p.n}</td>
       <td>${fmt(p.med)}</td>
+      <td>${fmt(p.lo)}</td>
+      <td>${fmt(p.hi)}</td>
     </tr>`).join('')}</tbody>` : '';
 
   card.style.display = 'block';
