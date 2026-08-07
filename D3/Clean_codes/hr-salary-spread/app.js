@@ -110,7 +110,7 @@ document.querySelectorAll('#status-filter-group .metric-toggle-btn').forEach(btn
 // ── Headline text (follows the status filter) ────────────────
 function updateHeadline() {
   const question = document.querySelector('.chart-question');
-  question.textContent = 'Salary spread reveals not just averages, but inequality within each team · click a department name below the chart to list its positions';
+  question.textContent = 'Click a department name below the chart to list its positions · hover any box feature for its exact value';
   if (statusFilter === 'Voluntarily Terminated') {
     question.textContent += ' · showing only employees who left voluntarily — compare against Active to see whether leavers were the lower-paid half of their department';
   } else if (statusFilter === 'Active') {
