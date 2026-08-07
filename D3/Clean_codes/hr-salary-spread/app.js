@@ -113,6 +113,8 @@ function updateHeadline() {
   question.textContent = 'Hover any box feature for its exact value';
   if (statusFilter === 'Voluntarily Terminated') {
     question.textContent += ' · showing only employees who left voluntarily — compare against Active to see whether leavers were the lower-paid half of their department';
+  } else if (statusFilter === 'Terminated for Cause') {
+    question.textContent += ' · showing only employees who were dismissed — 16 people, so most departments have too few to read as a distribution';
   } else if (statusFilter === 'Active') {
     question.textContent += ' · showing only current employees';
   }
