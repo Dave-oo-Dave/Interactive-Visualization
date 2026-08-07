@@ -14,18 +14,11 @@
 <body>
 
     <section class="controls-panel" aria-label="Toggle View">
-        <div class="metric-toggle-group" id="groupby-toggle-group">
-            <span class="toggle-label">Group by:</span>
-            <button class="metric-toggle-btn active" data-group="dept">Department</button>
-            <button class="metric-toggle-btn" data-group="status">Employment Status</button>
-        </div>
-
-        <div class="metric-toggle-group" id="gender-toggle-group">
-            <span class="toggle-label">Gender:</span>
-            <button class="metric-toggle-btn active" data-gender="all">All</button>
-            <button class="metric-toggle-btn" data-gender="F">Female</button>
-            <button class="metric-toggle-btn" data-gender="M">Male</button>
-            <button class="metric-toggle-btn" data-gender="compare">Compare</button>
+        <div class="metric-toggle-group" id="status-filter-group">
+            <span class="toggle-label">Status:</span>
+            <button class="metric-toggle-btn active" data-status="all">All</button>
+            <button class="metric-toggle-btn" data-status="Active">Active</button>
+            <button class="metric-toggle-btn" data-status="Voluntarily Terminated">Voluntarily Terminated</button>
         </div>
 
         <div class="metric-toggle-group" id="view-toggle-group">
@@ -38,7 +31,7 @@
 
     <section class="chart-card">
         <div class="chart-headline">Which department pays the most — and is it fair?</div>
-        <div class="chart-question">Salary spread reveals not just averages, but inequality within each team · hover any
+        <div class="chart-question">Click a department name below the chart to list its positions · hover any
             box feature for its exact value</div>
         <div id="load-error">
             <strong>Could not load the dataset.</strong><br>
@@ -46,6 +39,12 @@
             <code>http(s)://</code> — opening <code>index.html</code> directly via <code>file://</code> blocks the fetch.
         </div>
         <svg id="svg1"></svg>
+    </section>
+
+    <section class="chart-card" id="positions-card">
+        <div class="chart-headline" id="positions-title"></div>
+        <div class="chart-question" id="positions-sub"></div>
+        <table class="positions-table" id="positions-table"></table>
     </section>
 
     <div class="tooltip" id="tooltip"></div>
