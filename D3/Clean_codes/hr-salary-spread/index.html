@@ -19,6 +19,7 @@
             <button class="metric-toggle-btn active" data-status="all">All</button>
             <button class="metric-toggle-btn" data-status="Active">Active</button>
             <button class="metric-toggle-btn" data-status="Voluntarily Terminated">Voluntarily Terminated</button>
+            <button class="metric-toggle-btn" data-status="Terminated for Cause">Terminated for Cause</button>
         </div>
 
         <div class="metric-toggle-group" id="view-toggle-group">
@@ -30,13 +31,14 @@
     </section>
 
     <section class="chart-card">
-        <div class="chart-headline">Which department pays the most — and is it fair?</div>
-        <div class="chart-question">Click a department name below the chart to list its positions · hover any
+        <div class="chart-headline">Who earns more, and is it fair?</div>
+        <div class="chart-question"> Hover any
             box feature for its exact value</div>
         <div id="load-error">
             <strong>Could not load the dataset.</strong><br>
             Make sure <code>data.json</code> is present next to this file, and that it's served over
-            <code>http(s)://</code> — opening <code>index.html</code> directly via <code>file://</code> blocks the fetch.
+            <code>http(s)://</code> — opening <code>index.html</code> directly via <code>file://</code> blocks the
+            fetch.
         </div>
         <svg id="svg1"></svg>
     </section>
