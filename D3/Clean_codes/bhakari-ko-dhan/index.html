@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ne">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>भकारीको धान — Bhakari ko Dhaan</title>
+<meta name="description" content="An interactive winnowing yard: hold the nanglo, catch the wind, blow the chaff away.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2717%27 r=%2712%27 fill=%27%23c8843c%27 stroke=%27%233a2210%27 stroke-width=%272%27/%3E%3Ccircle cx=%2716%27 cy=%2717%27 r=%276%27 fill=%27none%27 stroke=%27%233a2210%27 stroke-width=%271.5%27/%3E%3Cpath d=%27M16 4v3%27 stroke=%27%233a2210%27 stroke-width=%272%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Mukta:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ───────────────────────── stage ───────────────────────── -->
+<div id="stage" aria-hidden="true">
+  <img id="scene" src="assets/scene.png" alt="">
+  <div id="dust"></div>
+  <div id="vignette"></div>
+
+  <canvas id="birdLayer"></canvas>
+  <div id="poppers"></div>
+  <canvas id="fxLayer"></canvas>
+
+  <img id="nanglo" src="assets/nanglo_trim.png" alt="">
+</div>
+
+<!-- ───────────────────────── hud ───────────────────────── -->
+<div id="plaque" class="hud">
+  <div class="plaque-row">
+    <div class="stat">
+      <span class="stat-val" id="statDhan">0</span>
+      <span class="stat-lab">धान <em>dhan kept</em></span>
+    </div>
+    <div class="stat">
+      <span class="stat-val" id="statBhus">0</span>
+      <span class="stat-lab">भुस <em>chaff blown</em></span>
+    </div>
+    <div class="stat">
+      <span class="stat-val" id="statMuthi">0</span>
+      <span class="stat-lab">मुठी <em>loads winnowed</em></span>
+    </div>
+  </div>
+  <div class="wind">
+    <div class="wind-lab">बतास <em>wind</em></div>
+    <div class="wind-bar"><i id="windFill"></i><b id="windGust">झोक्का!</b></div>
+  </div>
+  <div class="hint" id="hint">नाङ्लो माथि उफार्नुहोस् — <em>flick the nanglo upward</em></div>
+</div>
+
+<div id="topbar" class="hud">
+  <div id="brand">
+    <b>भकारीको धान</b>
+    <span>Bhakari ko Dhaan · a winnowing yard</span>
+  </div>
+  <div id="tools">
+    <button id="btnSound" type="button" title="Sound">
+      <span class="ico" id="icoSound">♪</span><span class="lbl" id="lblSound">Sound on</span>
+    </button>
+    <button id="btnHelp" type="button" title="How to play">?</button>
+  </div>
+</div>
+
+<div id="credit" class="hud">
+  <span>♪ playing —</span>
+  <a href="https://www.youtube.com/watch?v=vt-nvTza4nY" target="_blank" rel="noopener">
+    Bhakari ka dhan mera badure</a>
+  <span>· PR Drama</span>
+</div>
+
+<!-- ───────────────────────── overlays ───────────────────────── -->
+<div id="help" hidden>
+  <div class="sheet">
+    <h2>नाङ्लो कसरी चलाउने</h2>
+    <ul>
+      <li><b>Move</b> — the nanglo follows your hand. It tilts the way you swing it.</li>
+      <li><b>Flick up</b> (or <kbd>click</kbd> / <kbd>space</kbd>) — toss the load into the air.</li>
+      <li><b>Read the wind</b> — light <i>bhus</i> rides the breeze away; heavy <i>dhan</i> drops back into the tray. Toss on a <b>झोक्का</b> gust and the chaff goes further.</li>
+      <li><b>Clean a whole load</b> and it pours itself into the भकारी.</li>
+      <li><b>Hover anything</b> — birds, baskets, cats, cards. It all takes flight.</li>
+      <li><kbd>B</kbd> — tap along to re-sync the beat. <kbd>Esc</kbd> — close this.</li>
+    </ul>
+    <button id="btnHelpClose" type="button">ठीक छ</button>
+  </div>
+</div>
+
+<div id="gate">
+  <div class="gate-inner">
+    <p class="kicker"><span class="dev">आँगन</span> &nbsp;<span class="lat">an interactive courtyard</span></p>
+    <h1>भकारीको <span>धान</span></h1>
+    <p class="sub">Hold the <b>नाङ्लो</b>. Catch the wind. Let the chaff go.</p>
+    <button id="btnStart" type="button">नाङ्लो उठाउनुहोस् <i>— pick up the nanglo</i></button>
+    <p class="fine">Plays sound. Best with the volume up.</p>
+  </div>
+</div>
+
+<!-- hidden media -->
+<div id="ytHost"><div id="ytPlayer"></div></div>
+<video id="catSrc" src="assets/cat_dance.mp4" muted loop playsinline preload="auto"></video>
+
+<script src="js/util.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/chroma.js"></script>
+<script src="js/nanglo.js"></script>
+<script src="js/birds.js"></script>
+<script src="js/poppers.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
